@@ -23,7 +23,7 @@ python scripts/check_updates.py
 bash scripts/build.sh v1.0.0
 ```
 
-省略版本号生成仅供导入的预览清单。输出目录位于 build/export.*/output。原始文件按大小和摘要复用，转换前验证权重，转换后核对 ONNX 中间图、ORT 算子、Core ML 权重和最终 ZIP。需要自带词表的离线包时，在同一导出目录下用 python scripts/package.py 跟随 ort、coreml 和新的输出目录，不传版本选项。重建后序列化摘要可能变化，须配套使用同批清单。
+省略版本号生成仅供导入的预览清单。输出目录位于 build/export.*/output。原始文件按大小和摘要复用，转换前验证权重，转换后核对 ONNX 中间图、ORT 算子、Core ML 权重和最终 ZIP。两种格式均执行检测、编码和连续两步解码，验证输出形状与数值。需要自带词表的离线包时，在同一导出目录下用 python scripts/package.py 跟随 ort、coreml 和新的输出目录，不传版本选项。重建后序列化摘要可能变化，须配套使用同批清单。
 
 ## 发布
 
