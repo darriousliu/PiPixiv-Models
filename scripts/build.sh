@@ -6,6 +6,9 @@ mkdir -p build
 work=$(mktemp -d build/export.XXXXXXXX)
 export HF_HUB_OFFLINE=1 HF_HUB_DISABLE_TELEMETRY=1
 python scripts/fetch.py build/sources
+if [[ -n "${2:-}" ]]; then
+  python scripts/reuse.py "$2" "$work"
+fi
 python scripts/prepare_ort.py build/sources "$work/ort"
 python scripts/prepare_coreml.py build/sources "$work/coreml"
 python scripts/smoke.py "$work/ort" "$work/coreml"

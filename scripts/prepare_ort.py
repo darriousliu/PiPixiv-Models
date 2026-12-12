@@ -100,37 +100,43 @@ def main():
     torch.set_num_threads(4)
     torch.manual_seed(0)
     work = args.output.resolve()
-    work.mkdir(parents=True, exist_ok=False)
+    work.mkdir(parents=True, exist_ok=True)
     (work / "int8").mkdir()
-    name = "detector-v4-s_int8.onnx"
-    source = copy_inputs(args.models, work, "ogkalu/comic-text-and-bubble-detector", [name])
-    shutil.copyfile(source / name, work / "int8" / "detect.onnx")
-    export_ocr(args.models, work)
+    output = work / "ort"
+    if not (output / "detect.ort").exists():
+        name = "detector-v4-s_int8.onnx"
+        source = copy_inputs(args.models, work, "ogkalu/comic-text-and-bubble-detector", [name])
+        shutil.copyfile(source / name, work / "int8" / "detect.onnx")
+    if (output / "ocr-enc.ort").exists():
+        copy_inputs(args.models, work, "kha-white/manga-ocr-base", ["vocab.txt"])
+    else:
+        export_ocr(args.models, work)
     for expected in LOCK["intermediate"]:
         path = work / "int8" / expected["file"]
-        if digest(path) != expected["sha256"]:
+        if path.exists() and digest(path) != expected["sha256"]:
             raise ValueError(f"{path.name} 与实测 ONNX 不同，请复核工具版本和导出参数")
-    output = work / "ort"
-    subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "onnxruntime.tools.convert_onnx_models_to_ort",
-            str(work / "int8"),
-            "--output_dir",
-            str(output),
-            "--optimization_style",
-            "Fixed",
-            "--enable_type_reduction",
-            "--target_platform",
-            "arm",
-        ],
-        env={**os.environ, "ORT_CONVERT_ONNX_MODELS_TO_ORT_OPTIMIZATION_LEVEL": "extended"},
-        check=True,
-    )
+    if any((work / "int8").glob("*.onnx")):
+        subprocess.run(
+            [
+                sys.executable,
+                "-m",
+                "onnxruntime.tools.convert_onnx_models_to_ort",
+                str(work / "int8"),
+                "--output_dir",
+                str(output),
+                "--optimization_style",
+                "Fixed",
+                "--enable_type_reduction",
+                "--target_platform",
+                "arm",
+            ],
+            env={**os.environ, "ORT_CONVERT_ONNX_MODELS_TO_ORT_OPTIMIZATION_LEVEL": "extended"},
+            check=True,
+        )
     visual = ["detect", "ocr-enc", "ocr-dec"]
     for key in visual:
-        (output / f"{key}.extended.ort").rename(output / f"{key}.ort")
+        if not (output / f"{key}.ort").exists():
+            (output / f"{key}.extended.ort").rename(output / f"{key}.ort")
     config = output / "visual.config"
     create_config_from_models([output / f"{k}.ort" for k in sorted(visual)], config, True)
     lines = [line for line in config.read_text(encoding="utf-8").splitlines() if not line.startswith("#")]

@@ -115,12 +115,19 @@ def main():
     parser.add_argument("output", type=Path, help="尚不存在的输出目录")
     args = parser.parse_args()
     work = args.output.resolve()
-    work.mkdir(parents=True, exist_ok=False)
+    work.mkdir(parents=True, exist_ok=True)
     (work / "coreml").mkdir()
-    (work / "coreml-q8").mkdir()
+    (work / "coreml-q8").mkdir(exist_ok=True)
     torch.set_num_threads(4)
+    if not (work / "coreml-q8/detect.mlpackage").exists():
+        export_detector(args.models, work)
+    if not (work / "coreml-q8/ocr-enc.mlpackage").exists():
+        export_ocr(args.models, work)
+
+
+def export_detector(models, work):
     detector = copy_inputs(
-        args.models,
+        models,
         work,
         "ogkalu/comic-text-and-bubble-detector",
         ["config.json", "model.safetensors"],
@@ -138,7 +145,9 @@ def main():
         ("logits", "boxes"),
     )
 
-    source = copy_inputs(args.models, work, "kha-white/manga-ocr-base", ["config.json", "pytorch_model.bin", "vocab.txt"])
+
+def export_ocr(models, work):
+    source = copy_inputs(models, work, "kha-white/manga-ocr-base", ["config.json", "pytorch_model.bin", "vocab.txt"])
     model = VisionEncoderDecoderModel.from_pretrained(
         source,
         local_files_only=True,
