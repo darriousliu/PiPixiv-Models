@@ -1,0 +1,12 @@
+/build/
+__pycache__/
+.venv/
+*.zip
+*.onnx
+*.ort
+*.safetensors
+*.bin
+*.mlpackage/
+.DS_Store
+candidate.json
+updates.md

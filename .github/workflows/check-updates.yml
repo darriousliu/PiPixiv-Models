@@ -1,0 +1,40 @@
+name: Check model sources
+on:
+  schedule:
+    - cron: '17 3 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: python3 scripts/check_updates.py
+      - name: 提交待复核的更新
+        if: hashFiles('updates.md') != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          key=$(sha256sum updates.md | cut -c1-12)
+          title="跟踪上游模型更新 $key"
+          branch="models/$key"
+          if [[ -n "$(gh pr list --head "$branch" --json number --jq '.[].number')" ]]; then
+            exit 0
+          fi
+          if [[ -n "$(gh issue list --search "in:title $key" --json number --jq '.[].number')" ]]; then
+            exit 0
+          fi
+          if ! grep -q '许可声明已改变' updates.md; then
+            git switch -c "$branch"
+            mv candidate.json scripts/model-lock.json
+            git add scripts/model-lock.json
+            git -c user.name=github-actions[bot] -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "chore(models): $title"
+            git push origin "$branch"
+            gh pr create --draft --head "$branch" --title "$title" --body-file updates.md && exit 0
+          fi
+          gh issue create --title "$title" --body-file updates.md
